@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NOC-7359 · night-shift handover console</title>
+<style>
+  :root{
+    --bg:#0b1220; --panel:#111a2e; --line:#1e2a44; --ink:#dbe4f5; --dim:#8aa0c4;
+    --green:#1f9d55; --red:#ef4444; --grey:#3a465e; --retired:#141b2b;
+    --planned:#38bdf8; --unplanned:#f87171; --magenta:#e879f9; --amber:#fbbf24;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  header{padding:14px 18px 10px;border-bottom:1px solid var(--line);
+         display:flex;flex-wrap:wrap;gap:10px;align-items:baseline}
+  h1{font-size:17px;margin:0;letter-spacing:.5px}
+  .ref{color:var(--amber);font-size:12px;border:1px solid var(--amber);
+       border-radius:4px;padding:1px 7px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;padding:10px 18px}
+  .chip{background:var(--panel);border:1px solid var(--line);border-radius:6px;
+        padding:6px 10px;font-size:12px;color:var(--dim)}
+  .chip b{display:block;font-size:15px;color:var(--ink);font-weight:600}
+  .chip.red b{color:var(--unplanned)} .chip.blue b{color:var(--planned)}
+  .chip.mag b{color:var(--magenta)} .chip.green b{color:#4ade80}
+  nav{display:flex;gap:6px;padding:4px 18px 0;border-bottom:1px solid var(--line)}
+  nav button{background:transparent;border:1px solid var(--line);border-bottom:none;
+             color:var(--dim);padding:8px 16px;border-radius:6px 6px 0 0;cursor:pointer;
+             font:inherit;font-size:13px}
+  nav button.on{background:var(--panel);color:var(--ink);border-color:#2b3b5f}
+  main{padding:14px 18px 40px}
+  section{display:none} section.on{display:block}
+  h2{font-size:14px;color:var(--dim);font-weight:600;margin:6px 0 10px}
+  table{border-collapse:collapse;width:100%;font-size:12.5px}
+  th,td{border-bottom:1px solid var(--line);padding:6px 9px;text-align:left;
+        white-space:nowrap}
+  th{color:var(--dim);font-weight:600;position:sticky;top:0;background:var(--bg)}
+  tr:hover td{background:#141f38}
+  .tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;
+       border:1px solid}
+  .tag.u{color:var(--unplanned);border-color:var(--unplanned)}
+  .tag.p{color:var(--planned);border-color:var(--planned)}
+  .cells{color:var(--dim);white-space:normal}
+  .muted{color:var(--dim)}
+  /* map */
+  .mapwrap{position:relative;overflow:auto;max-height:70vh;background:var(--panel);
+           border:1px solid var(--line);border-radius:8px;padding:8px}
+  canvas{display:block;image-rendering:pixelated}
+  #tip{position:fixed;pointer-events:none;background:#050a14ee;border:1px solid #2b3b5f;
+       border-radius:6px;padding:6px 9px;font-size:12px;display:none;z-index:9;
+       white-space:pre-line}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--dim);
+          margin:8px 0 4px;align-items:center}
+  .sw{display:inline-block;width:12px;height:12px;border-radius:2px;
+      margin-right:5px;vertical-align:-2px}
+  /* sleepers */
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;
+        padding:12px 14px;margin:0 0 12px}
+  .card h3{margin:0 0 4px;font-size:14px}
+  .card .sub{color:var(--dim);font-size:12px;margin-bottom:8px}
+  .win{border-top:1px dashed var(--line);padding-top:8px;margin-top:8px;font-size:12.5px}
+  .bar{height:10px;background:#0b1220;border:1px solid var(--line);border-radius:5px;
+       overflow:hidden;margin:5px 0 3px}
+  .bar i{display:block;height:100%}
+  .ev{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .ev span{background:#0b1220;border:1px solid var(--line);border-radius:4px;
+           padding:2px 7px;font-size:11.5px;color:var(--dim)}
+  .ans{background:var(--panel);border:1px solid var(--line);border-radius:8px;
+       padding:10px 14px;margin-bottom:8px}
+  .ans b{color:var(--amber);font-size:16px}
+  .ans .q{color:var(--ink)} .ans .evd{color:var(--dim);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Night-shift handover console</h1>
+  <span class="ref" id="ref">NOC-7359</span>
+  <span class="muted" id="range"></span>
+</header>
+<div class="chips" id="chips"></div>
+<nav>
+  <button class="on" data-t="inc">Incidents</button>
+  <button data-t="map">Cell map (48h)</button>
+  <button data-t="slp">Sleeping cells</button>
+  <button data-t="ans">Answers</button>
+</nav>
+<main>
+  <section id="inc" class="on">
+    <h2>Incidents — ≥2 consecutive down intervals, merged per site (R5), planned only when fully inside an approved window (R6, IST→UTC)</h2>
+    <div style="overflow:auto;max-height:70vh">
+    <table id="inctbl">
+      <thead><tr><th>ID</th><th>Site</th><th>Cells</th><th>Start (IST)</th>
+      <th>End (IST)</th><th>Dur</th><th>Class</th><th>Ticket</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </section>
+
+  <section id="map">
+    <h2>Every cell × every 5-minute slot · green=carrying traffic, red=down,
+        grey=missing row, dark=decommissioned · magenta boxes = sleeping-cell windows</h2>
+    <div class="legend">
+      <span><i class="sw" style="background:#1f9d55"></i>ok</span>
+      <span><i class="sw" style="background:#ef4444"></i>down (avail_sec=0)</span>
+      <span><i class="sw" style="background:#3a465e"></i>missing row (grey)</span>
+      <span><i class="sw" style="background:#141b2b;border:1px solid #2b3b5f"></i>decommissioned</span>
+      <span><i class="sw" style="background:transparent;border:2px solid #e879f9"></i>suspect window</span>
+      <span class="muted">dashed line = day boundary (2026-12-08T00:00Z)</span>
+    </div>
+    <div class="mapwrap" id="mapwrap">
+      <canvas id="grid"></canvas>
+    </div>
+  </section>
+
+  <section id="slp">
+    <h2>Healthy-looking cells that carried nothing when day 1 says they should be busy</h2>
+    <div id="slpcards"></div>
+  </section>
+
+  <section id="ans">
+    <h2>Seven answers computed from this dataset (answers.json)</h2>
+    <div id="anslist"></div>
+  </section>
+</main>
+<div id="tip"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+let MAP = null;
+
+function ist(utc){ // "2026-12-08T21:20:00Z" -> "09 Dec 02:50 IST"
+  const d = new Date(utc);
+  const i = new Date(d.getTime() + 5.5*3600e3);
+  const p = n => String(n).padStart(2,'0');
+  return `${p(i.getUTCDate())} Dec ${p(i.getUTCHours())}:${p(i.getUTCMinutes())}`;
+}
+
+async function j(u){ const r = await fetch(u); return r.json(); }
+
+function chips(s){
+  $('#range').textContent = `${s.interval_utc[0]} → ${s.interval_utc[1]} · ${s.cells} cells / ${s.sites} sites · ${s.rows_read.toLocaleString()} rows read`;
+  $('#chips').innerHTML = `
+   <div class="chip green">traffic 48h<b>${s.total_traffic_gb.toLocaleString()} GB</b></div>
+   <div class="chip red">unplanned<b>${s.incidents_unplanned}</b></div>
+   <div class="chip blue">planned<b>${s.incidents_planned}</b></div>
+   <div class="chip mag">sleeping suspects<b>${s.sleeping_cells}</b></div>
+   <div class="chip">mean PRB<b>${s.mean_prb_pct}%</b></div>
+   <div class="chip">duplicates dropped<b>${s.duplicates_dropped.toLocaleString()}</b></div>
+   <div class="chip">grey / retired slots<b>${s.missing_intervals} / ${s.retired_intervals}</b></div>
+   <div class="chip">late rows (≤2h, R2)<b>${s.late_rows.toLocaleString()} · max ${s.max_lateness_hours}h</b></div>`;
+}
+
+function incidentsTab(d){
+  const tb = $('#inctbl tbody');
+  tb.innerHTML = d.incidents.slice().reverse().map(i => `
+    <tr>
+      <td>${i.incident_id}</td>
+      <td><b>${i.site}</b></td>
+      <td class="cells">${i.cells.join(', ')}</td>
+      <td>${i.start_ist}</td>
+      <td>${i.end_ist}</td>
+      <td>${i.duration_min} min</td>
+      <td><span class="tag ${i.planned?'p':'u'}">${i.planned?'planned':'UNPLANNED'}</span></td>
+      <td class="muted">${i.ticket ?? '—'}</td>
+    </tr>`).join('');
+}
+
+function sleepersTab(d){
+  $('#slpcards').innerHTML = d.sleeping_cells.map(s => {
+    const maxGb = Math.max(...s.windows.map(w => w.day1_expected_gb), 0.001);
+    const wins = s.windows.map(w => `
+      <div class="win">
+        <div><b>${w.start_ist}</b> → <b>${w.end_ist}</b>
+          <span class="muted">(${w.quiet_slots} quiet slots of ${w.span_slots})</span></div>
+        <div class="muted">day 1 same slots carried <b style="color:#4ade80">${w.day1_expected_gb} GB</b>;
+          day 2 carried <b style="color:#f87171">${w.day2_observed_gb} GB</b></div>
+        <div class="bar"><i style="width:${100*w.day1_expected_gb/maxGb}%;background:#1f9d55"></i></div>
+        <div class="bar"><i style="width:${Math.max(1.5,100*w.day2_observed_gb/maxGb)}%;background:#ef4444"></i></div>
+      </div>`).join('');
+    return `<div class="card">
+      <h3>${s.cell_id} <span class="muted">· site ${s.site_id} · ${s.vendor} ${s.band_mhz} MHz</span></h3>
+      <div class="sub">${s.evidence}</div>
+      <div class="ev">
+        <span>avail_sec &gt; 0 whole window</span>
+        <span>mean PRB ${s.mean_prb_pct}% (looks healthy)</span>
+        <span>mean rrc_conn ${s.mean_rrc_conn} (nobody attached)</span>
+        <span>day1 ${s.day1_expected_gb} GB → day2 ${s.day2_observed_gb} GB</span>
+      </div>
+      ${wins}
+    </div>`;
+  }).join('');
+}
+
+function answersTab(d){
+  $('#anslist').innerHTML = d.answers.map(a => `
+    <div class="ans"><span class="q">${a.id} · ${a.question}</span><br>
+      <b>${a.answer}</b><br><span class="evd">${a.evidence}</span></div>`).join('');
+}
+
+/* --------------------------- the map --------------------------- */
+function drawMap(m, sleepers){
+  MAP = m;
+  const cols = m.nslots, rows = m.cells.length;
+  const SW = 2, RH = 2;                       // px per slot / per cell row
+  const c = $('#grid');
+  c.width = cols*SW; c.height = rows*RH;
+  const g = c.getContext('2d');
+  const col = ['#3a465e','#1f9d55','#ef4444','#141b2b'];   // 0 missing 1 ok 2 down 3 retired
+  m.cells.forEach((cell, r) => {
+    for (let s = 0; s < cols; s++){
+      g.fillStyle = col[cell.status[s]] || '#000';
+      g.fillRect(s*SW, r*RH, SW, RH);
+    }
+  });
+  // day boundary
+  g.strokeStyle = '#8aa0c4'; g.setLineDash([4,4]); g.lineWidth = 1;
+  const x = m.day_split_slot*SW + .5;
+  g.beginPath(); g.moveTo(x,0); g.lineTo(x, rows*RH); g.stroke();
+  g.setLineDash([]);
+  // sleeping-cell windows: translucent magenta fill + bright outline
+  const idx = {}; m.cells.forEach((c2,i) => idx[c2.cell_id] = i);
+  (sleepers||[]).forEach(s => {
+    const r = idx[s.cell_id]; if (r === undefined) return;
+    s.windows.forEach(w => {
+      const a = (Date.parse(w.start_utc) - m.epoch0*1000)/1000/m.slot_sec;
+      const b = (Date.parse(w.end_utc)   - m.epoch0*1000)/1000/m.slot_sec;
+      g.fillStyle = 'rgba(232,121,249,0.45)';
+      g.fillRect(a*SW, r*RH, (b-a)*SW, RH);
+      g.strokeStyle = '#f0abfc'; g.lineWidth = 1;
+      g.strokeRect(a*SW - .5, r*RH - .5, (b-a)*SW + 1, RH + 1);
+    });
+  });
+}
+
+const tip = $('#tip');
+$('#grid').addEventListener('mousemove', ev => {
+  if (!MAP) return;
+  const c = $('#grid'), rect = c.getBoundingClientRect();
+  const sx = c.width / rect.width, sy = c.height / rect.height;
+  const col = Math.floor((ev.clientX - rect.left) * sx / 2);
+  const row = Math.floor((ev.clientY - rect.top) * sy / 2);
+  const cell = MAP.cells[row];
+  if (!cell || col < 0 || col >= MAP.nslots) { tip.style.display='none'; return; }
+  const t = MAP.epoch0 + col*MAP.slot_sec;
+  const st = ['MISSING ROW','ok — traffic','DOWN (avail_sec=0)','decommissioned'][cell.status[col]];
+  const iso = new Date(t*1000).toISOString().replace('.000','');
+  tip.textContent =
+    `${cell.cell_id}  (${cell.site_id}, ${cell.vendor})\n` +
+    `${iso}  =  ${ist(iso+'Z')} IST\n` +
+    `status: ${st}\ntraffic: ${cell.vol_mb[col]} MB / 5 min`;
+  tip.style.display='block';
+  tip.style.left = (ev.clientX + 14) + 'px';
+  tip.style.top  = (ev.clientY + 14) + 'px';
+});
+$('#grid').addEventListener('mouseleave', () => tip.style.display='none');
+
+/* --------------------------- boot --------------------------- */
+document.querySelectorAll('nav button').forEach(b =>
+  b.addEventListener('click', () => {
+    document.querySelectorAll('nav button').forEach(x => x.classList.remove('on'));
+    document.querySelectorAll('main section').forEach(x => x.classList.remove('on'));
+    b.classList.add('on'); $('#'+b.dataset.t).classList.add('on');
+  }));
+
+(async () => {
+  const [s, inc, slp, map, ans] = await Promise.all([
+    j('/api/summary'), j('/api/incidents'), j('/api/sleepers'),
+    j('/api/map'), j('/api/answers')]);
+  $('#ref').textContent = s.handover_ref;
+  chips(s); incidentsTab(inc); sleepersTab(slp); answersTab(ans);
+  drawMap(map, slp.sleeping_cells);
+})();
+</script>
+</body>
+</html>
