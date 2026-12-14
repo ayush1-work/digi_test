@@ -88,13 +88,12 @@ class WorkerState:
         self.day2_bytes = 0
         self.prb_sum = 0.0                # normalised to percent, empties excluded
         self.prb_n = 0
-        self.late_rows = 0                # arrived behind the fresh frontier
-        self.max_lateness = 0
+        self.expected_slots = None        # full grid width, sent with the EOF tag
+        self.nslots = 0
 
         # sleeping-cell evidence accumulators (over quiet slots only)
         self.q_prb = {}                   # cell -> [sum, n]
         self.q_rrc = {}
-        self.nslots = 0
 
     # ------------------------------------------------------------------ utils
     def _slot(self, ts):
@@ -119,11 +118,6 @@ class WorkerState:
         for f in batch:
             r = parse_fields(f)
             self.rows_in += 1
-            lateness = watermark - r.ts
-            if lateness > 0:
-                self.late_rows += 1
-                if lateness > self.max_lateness:
-                    self.max_lateness = lateness
             bucket = self.pending.get(r.ts)
             if bucket is None:
                 bucket = self.pending[r.ts] = {}
@@ -340,10 +334,18 @@ class WorkerState:
         sleepers.sort(key=lambda s: s["windows"][0]["start_utc"])
         return sleepers
 
-    def result(self):
+    def result(self, expected_slots=None):
         self.flush_all()
         for cell in list(self.runs):
             self.close_run(cell)
+        # full grid width (sent by the reader with the EOF tag), so that
+        # trailing silence can be classified before padding
+        width = expected_slots or self.nslots
+        for cell in self.vol_mb:
+            v, s = self.vol_mb[cell], self.status[cell]
+            if len(v) < width:
+                v.extend(array("f", bytes(4 * (width - len(v)))))
+                s.extend(array("b", bytes(width - len(s))))
         # decommissioned cells: silence after decommissioned_at is expected
         for cell, meta in self.meta.items():
             if meta["decomm"] is None:
@@ -360,8 +362,6 @@ class WorkerState:
             "rows_in": self.rows_in,
             "dup_dropped": self.dup_dropped,
             "out_of_order": self.out_of_order,
-            "late_rows": self.late_rows,
-            "max_lateness": self.max_lateness,
             "total_bytes": self.total_bytes,
             "day1_bytes": self.day1_bytes,
             "day2_bytes": self.day2_bytes,
@@ -376,12 +376,16 @@ class WorkerState:
 
 
 def worker_main(wid, in_q, out_q, cells_meta, windows, epoch0, ratio_cells):
-    """Process entry point: consume (watermark, rows) batches until EOF."""
+    """Process entry point: consume (watermark, rows) batches until EOF.
+
+    The EOF message is ("EOF", expected_grid_width): the reader only knows
+    the full width once the last line has gone past.
+    """
     st = WorkerState(wid, cells_meta, windows, epoch0, ratio_cells)
     while True:
         msg = in_q.get()
-        if msg is None:                       # reader hit EOF
-            out_q.put(st.result())
+        if msg[0] == "EOF":
+            out_q.put(st.result(expected_slots=msg[1]))
             return
         watermark, rows = msg
         st.ingest(watermark, rows)

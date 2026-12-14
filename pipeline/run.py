@@ -113,22 +113,29 @@ def main():
     buffers[route(first, n)].append(first)
 
     t0 = time.perf_counter()
+    late_rows = 0
+    max_lateness = 0
     for fields in rows:
         rows_read += 1
         t = ts_of(fields)
         if t > wm:
             wm = t
+        d = wm - t                      # 0 for the fresh frontier, >0 if late (R2)
+        if d > 0:
+            late_rows += 1
+            if d > max_lateness:
+                max_lateness = d
         wi = route(fields, n)
         buf = buffers[wi]
         buf.append(fields)
         if len(buf) >= args.batch:
             queues[wi].put((wm, buf))
             buffers[wi] = []
+    expected_slots = (wm - epoch0) // SLOT_SEC + 1
     for wi, buf in enumerate(buffers):
         if buf:
             queues[wi].put((wm, buf))
-        queues[wi].put(None)
-    expected_slots = (wm - epoch0) // SLOT_SEC + 1
+        queues[wi].put(("EOF", expected_slots))
 
     # --- collect ------------------------------------------------------------
     results = [out_q.get(timeout=600) for _ in range(args.workers)]
@@ -139,7 +146,6 @@ def main():
     # --- assemble -----------------------------------------------------------
     agg = {
         "rows_in": 0, "dup_dropped": 0, "out_of_order": 0,
-        "late_rows": 0, "max_lateness": 0,
         "total_bytes": 0, "day1_bytes": 0, "day2_bytes": 0,
         "prb_sum": 0.0, "prb_n": 0,
     }
@@ -195,8 +201,8 @@ def main():
         "rows_read": rows_read,
         "distinct_readings": rows_read - agg["dup_dropped"],
         "duplicates_dropped": agg["dup_dropped"],
-        "late_rows": agg["late_rows"],
-        "max_lateness_hours": round(agg["max_lateness"] / 3600, 2),
+        "late_rows": late_rows,
+        "max_lateness_hours": round(max_lateness / 3600, 2),
         "out_of_order_rows": agg["out_of_order"],
         "expected_grid": len(order) * expected_slots,
         "present_readings": present,
