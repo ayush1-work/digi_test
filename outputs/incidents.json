@@ -1,0 +1,709 @@
+{
+ "incidents": [
+  {
+   "site": "MH6891",
+   "cells": [
+    "MH6891-3"
+   ],
+   "cell_runs": [
+    {
+     "cell": "MH6891-3",
+     "start": "2026-12-07T02:45:00Z",
+     "end": "2026-12-07T03:30:00Z",
+     "intervals": 10
+    }
+   ],
+   "planned": false,
+   "ticket": null,
+   "start_utc": "2026-12-07T02:45:00Z",
+   "end_utc": "2026-12-07T03:35:00Z",
+   "start_ist": "2026-12-07 08:15 IST",
+   "end_ist": "2026-12-07 09:05 IST",
+   "duration_min": 50,
+   "incident_id": "INC-001"
+  },
+  {
+   "site": "MH4994",
+   "cells": [
+    "MH4994-1",
+    "MH4994-2",
+    "MH4994-3"
+   ],
+   "cell_runs": [
+    {
+     "cell": "MH4994-2",
+     "start": "2026-12-07T05:05:00Z",
+     "end": "2026-12-07T05:25:00Z",
+     "intervals": 5
+    },
+    {
+     "cell": "MH4994-3",
+     "start": "2026-12-07T05:05:00Z",
+     "end": "2026-12-07T05:25:00Z",
+     "intervals": 5
+    },
+    {
+     "cell": "MH4994-1",
+     "start": "2026-12-07T05:05:00Z",
+     "end": "2026-12-07T05:25:00Z",
+     "intervals": 5
+    }
+   ],
+   "planned": false,
+   "ticket": null,
+   "start_utc": "2026-12-07T05:05:00Z",
+   "end_utc": "2026-12-07T05:30:00Z",
+   "start_ist": "2026-12-07 10:35 IST",
+   "end_ist": "2026-12-07 11:00 IST",
+   "duration_min": 25,
+   "incident_id": "INC-002"
+  },
+  {
+   "site": "MH5225",
+   "cells": [
+    "MH5225-1",
+    "MH5225-2",
+    "MH5225-3"
+   ],
+   "cell_runs": [
+    {
+     "cell": "MH5225-3",
+     "start": "2026-12-07T07:15:00Z",
+     "end": "2026-12-07T08:15:00Z",
+     "intervals": 13
+    },
+    {
+     "cell": "MH5225-1",
+     "start": "2026-12-07T07:15:00Z",
+     "end": "2026-12-07T08:20:00Z",
+     "intervals": 14
+    },
+    {
+     "cell": "MH5225-2",
+     "start": "2026-12-07T07:15:00Z",
+     "end": "2026-12-07T08:20:00Z",
+     "intervals": 14
+    }
+   ],
+   "planned": false,
+   "ticket": null,
+   "start_utc": "2026-12-07T07:15:00Z",
+   "end_utc": "2026-12-07T08:25:00Z",
+   "start_ist": "2026-12-07 12:45 IST",
+   "end_ist": "2026-12-07 13:55 IST",
+   "duration_min": 70,
+   "incident_id": "INC-003"
+  },
+  {
+   "site": "MH3780",
+   "cells": [
+    "MH3780-2"
+   ],
+   "cell_runs": [
+    {
+     "cell": "MH3780-2",
+     "start": "2026-12-07T10:25:00Z",
+     "end": "2026-12-07T11:20:00Z",
+     "intervals": 12
+    }
+   ],
+   "planned": false,
+   "ticket": null,
+   "start_utc": "2026-12-07T10:25:00Z",
+   "end_utc": "2026-12-07T11:25:00Z",
+   "start_ist": "2026-12-07 15:55 IST",
+   "end_ist": "2026-12-07 16:55 IST",
+   "duration_min": 60,
+   "incident_id": "INC-004"
+  },
+  {
+   "site": "MH1464",
+   "cells": [
+    "MH1464-1"
+   ],
+   "cell_runs": [
+    {
+     "cell": "MH1464-1",
+     "start": "2026-12-07T13:45:00Z",
+     "end": "2026-12-07T13:55:00Z",
+     "intervals": 3
+    }
+   ],
+   "planned": false,
+   "ticket": null,
+   "start_utc": "2026-12-07T13:45:00Z",
+   "end_utc": "2026-12-07T14:00:00Z",
+   "start_ist": "2026-12-07 19:15 IST",
+   "end_ist": "2026-12-07 19:30 IST",
+   "duration_min": 15,
+   "incident_id": "INC-005"
+  },
+  {
+   "site": "MH5223",
+   "cells": [
+    "MH5223-1",
+    "MH5223-2"
+   ],
+   "cell_runs": [
+    {
+     "cell": "MH5223-2",
+     "start": "2026-12-07T17:35:00Z",
+     "end": "2026-12-07T18:00:00Z",
+     "intervals": 6
+    },
+    {
+     "cell": "MH5223-1",
+     "start": "2026-12-07T17:35:00Z",
+     "end": "2026-12-07T18:05:00Z",
+     "intervals": 7
+    }
+   ],
+   "planned": false,
+   "ticket": null,
+   "start_utc": "2026-12-07T17:35:00Z",
+   "end_utc": "2026-12-07T18:10:00Z",
+   "start_ist": "2026-12-07 23:05 IST",
+   "end_ist": "2026-12-07 23:40 IST",
+   "duration_min": 35,
+   "incident_id": "INC-006"
+  },
+  {
+   "site": "MH7087",
+   "cells": [
+    "MH7087-2"
+   ],
+   "cell_runs": [
+    {
+     "cell": "MH7087-2",
+     "start": "2026-12-07T18:15:00Z",
+     "end": "2026-12-07T18:35:00Z",
+     "intervals": 5
+    }
+   ],
+   "planned": false,
+   "ticket": null,
+   "start_utc": "2026-12-07T18:15:00Z",
+   "end_utc": "2026-12-07T18:40:00Z",
+   "start_ist": "2026-12-07 23:45 IST",
+   "end_ist": "2026-12-08 00:10 IST",
+   "duration_min": 25,
+   "incident_id": "INC-007"
+  },
+  {
+   "site": "MH4058",
+   "cells": [
+    "MH4058-1",
+    "MH4058-2",
+    "MH4058-3"
+   ],
+   "cell_runs": [
+    {
+     "cell": "MH4058-3",
+     "start": "2026-12-07T18:50:00Z",
+     "end": "2026-12-07T19:00:00Z",
+     "intervals": 3
+    },
+    {
+     "cell": "MH4058-1",
+     "start": "2026-12-07T18:50:00Z",
+     "end": "2026-12-07T19:00:00Z",
+     "intervals": 3
+    },
+    {
+     "cell": "MH4058-2",
+     "start": "2026-12-07T18:50:00Z",
+     "end": "2026-12-07T19:00:00Z",
+     "intervals": 3
+    }
+   ],
+   "planned": false,
+   "ticket": null,
+   "start_utc": "2026-12-07T18:50:00Z",
+   "end_utc": "2026-12-07T19:05:00Z",
+   "start_ist": "2026-12-08 00:20 IST",
+   "end_ist": "2026-12-08 00:35 IST",
+   "duration_min": 15,
+   "incident_id": "INC-008"
+  },
+  {
+   "site": "MH8536",
+   "cells": [
+    "MH8536-1"
+   ],
+   "cell_runs": [
+    {
+     "cell": "MH8536-1",
+     "start": "2026-12-07T20:15:00Z",
+     "end": "2026-12-07T20:30:00Z",
+     "intervals": 4
+    }
+   ],
+   "planned": false,
+   "ticket": null,
+   "start_utc": "2026-12-07T20:15:00Z",
+   "end_utc": "2026-12-07T20:35:00Z",
+   "start_ist": "2026-12-08 01:45 IST",
+   "end_ist": "2026-12-08 02:05 IST",
+   "duration_min": 20,
+   "incident_id": "INC-009"
+  },
+  {
+   "site": "MH6038",
+   "cells": [
+    "MH6038-1",
+    "MH6038-2",
+    "MH6038-3"
+   ],
+   "cell_runs": [
+    {
+     "cell": "MH6038-2",
+     "start": "2026-12-07T20:25:00Z",
+     "end": "2026-12-07T20:55:00Z",
+     "intervals": 7
+    },
+    {
+     "cell": "MH6038-1",
+     "start": "2026-12-07T20:30:00Z",
+     "end": "2026-12-07T20:55:00Z",
+     "intervals": 6
+    },
+    {
+     "cell": "MH6038-3",
+     "start": "2026-12-07T20:30:00Z",
+     "end": "2026-12-07T21:00:00Z",
+     "intervals": 7
+    }
+   ],
+   "planned": true,
+   "ticket": "CHG-74201",
+   "start_utc": "2026-12-07T20:25:00Z",
+   "end_utc": "2026-12-07T21:05:00Z",
+   "start_ist": "2026-12-08 01:55 IST",
+   "end_ist": "2026-12-08 02:35 IST",
+   "duration_min": 40,
+   "incident_id": "INC-010"
+  },
+  {
+   "site": "MH7269",
+   "cells": [
+    "MH7269-1"
+   ],
+   "cell_runs": [
+    {
+     "cell": "MH7269-1",
+     "start": "2026-12-07T21:50:00Z",
+     "end": "2026-12-07T21:55:00Z",
+     "intervals": 2
+    }
+   ],
+   "planned": false,
+   "ticket": null,
+   "start_utc": "2026-12-07T21:50:00Z",
+   "end_utc": "2026-12-07T22:00:00Z",
+   "start_ist": "2026-12-08 03:20 IST",
+   "end_ist": "2026-12-08 03:30 IST",
+   "duration_min": 10,
+   "incident_id": "INC-011"
+  },
+  {
+   "site": "MH5646",
+   "cells": [
+    "MH5646-1",
+    "MH5646-2",
+    "MH5646-3"
+   ],
+   "cell_runs": [
+    {
+     "cell": "MH5646-1",
+     "start": "2026-12-07T21:55:00Z",
+     "end": "2026-12-07T22:35:00Z",
+     "intervals": 9
+    },
+    {
+     "cell": "MH5646-2",
+     "start": "2026-12-07T21:55:00Z",
+     "end": "2026-12-07T22:40:00Z",
+     "intervals": 10
+    },
+    {
+     "cell": "MH5646-3",
+     "start": "2026-12-07T22:00:00Z",
+     "end": "2026-12-07T22:35:00Z",
+     "intervals": 8
+    }
+   ],
+   "planned": true,
+   "ticket": "CHG-82420",
+   "start_utc": "2026-12-07T21:55:00Z",
+   "end_utc": "2026-12-07T22:45:00Z",
+   "start_ist": "2026-12-08 03:25 IST",
+   "end_ist": "2026-12-08 04:15 IST",
+   "duration_min": 50,
+   "incident_id": "INC-012"
+  },
+  {
+   "site": "MH7857",
+   "cells": [
+    "MH7857-1",
+    "MH7857-2",
+    "MH7857-3"
+   ],
+   "cell_runs": [
+    {
+     "cell": "MH7857-1",
+     "start": "2026-12-07T22:30:00Z",
+     "end": "2026-12-07T23:15:00Z",
+     "intervals": 10
+    },
+    {
+     "cell": "MH7857-3",
+     "start": "2026-12-07T22:30:00Z",
+     "end": "2026-12-07T23:15:00Z",
+     "intervals": 10
+    },
+    {
+     "cell": "MH7857-2",
+     "start": "2026-12-07T22:30:00Z",
+     "end": "2026-12-07T23:15:00Z",
+     "intervals": 10
+    }
+   ],
+   "planned": true,
+   "ticket": "CHG-91756",
+   "start_utc": "2026-12-07T22:30:00Z",
+   "end_utc": "2026-12-07T23:20:00Z",
+   "start_ist": "2026-12-08 04:00 IST",
+   "end_ist": "2026-12-08 04:50 IST",
+   "duration_min": 50,
+   "incident_id": "INC-013"
+  },
+  {
+   "site": "MH7036",
+   "cells": [
+    "MH7036-1"
+   ],
+   "cell_runs": [
+    {
+     "cell": "MH7036-1",
+     "start": "2026-12-08T00:45:00Z",
+     "end": "2026-12-08T01:00:00Z",
+     "intervals": 4
+    }
+   ],
+   "planned": false,
+   "ticket": null,
+   "start_utc": "2026-12-08T00:45:00Z",
+   "end_utc": "2026-12-08T01:05:00Z",
+   "start_ist": "2026-12-08 06:15 IST",
+   "end_ist": "2026-12-08 06:35 IST",
+   "duration_min": 20,
+   "incident_id": "INC-014"
+  },
+  {
+   "site": "MH5697",
+   "cells": [
+    "MH5697-2",
+    "MH5697-3"
+   ],
+   "cell_runs": [
+    {
+     "cell": "MH5697-3",
+     "start": "2026-12-08T01:30:00Z",
+     "end": "2026-12-08T02:50:00Z",
+     "intervals": 17
+    },
+    {
+     "cell": "MH5697-2",
+     "start": "2026-12-08T01:35:00Z",
+     "end": "2026-12-08T02:50:00Z",
+     "intervals": 16
+    }
+   ],
+   "planned": false,
+   "ticket": null,
+   "start_utc": "2026-12-08T01:30:00Z",
+   "end_utc": "2026-12-08T02:55:00Z",
+   "start_ist": "2026-12-08 07:00 IST",
+   "end_ist": "2026-12-08 08:25 IST",
+   "duration_min": 85,
+   "incident_id": "INC-015"
+  },
+  {
+   "site": "MH7597",
+   "cells": [
+    "MH7597-1"
+   ],
+   "cell_runs": [
+    {
+     "cell": "MH7597-1",
+     "start": "2026-12-08T01:40:00Z",
+     "end": "2026-12-08T01:45:00Z",
+     "intervals": 2
+    }
+   ],
+   "planned": false,
+   "ticket": null,
+   "start_utc": "2026-12-08T01:40:00Z",
+   "end_utc": "2026-12-08T01:50:00Z",
+   "start_ist": "2026-12-08 07:10 IST",
+   "end_ist": "2026-12-08 07:20 IST",
+   "duration_min": 10,
+   "incident_id": "INC-016"
+  },
+  {
+   "site": "MH6060",
+   "cells": [
+    "MH6060-3"
+   ],
+   "cell_runs": [
+    {
+     "cell": "MH6060-3",
+     "start": "2026-12-08T02:10:00Z",
+     "end": "2026-12-08T02:35:00Z",
+     "intervals": 6
+    }
+   ],
+   "planned": false,
+   "ticket": null,
+   "start_utc": "2026-12-08T02:10:00Z",
+   "end_utc": "2026-12-08T02:40:00Z",
+   "start_ist": "2026-12-08 07:40 IST",
+   "end_ist": "2026-12-08 08:10 IST",
+   "duration_min": 30,
+   "incident_id": "INC-017"
+  },
+  {
+   "site": "MH2915",
+   "cells": [
+    "MH2915-1",
+    "MH2915-2",
+    "MH2915-3"
+   ],
+   "cell_runs": [
+    {
+     "cell": "MH2915-2",
+     "start": "2026-12-08T02:40:00Z",
+     "end": "2026-12-08T02:55:00Z",
+     "intervals": 4
+    },
+    {
+     "cell": "MH2915-3",
+     "start": "2026-12-08T02:40:00Z",
+     "end": "2026-12-08T02:55:00Z",
+     "intervals": 4
+    },
+    {
+     "cell": "MH2915-1",
+     "start": "2026-12-08T02:40:00Z",
+     "end": "2026-12-08T02:55:00Z",
+     "intervals": 4
+    }
+   ],
+   "planned": false,
+   "ticket": null,
+   "start_utc": "2026-12-08T02:40:00Z",
+   "end_utc": "2026-12-08T03:00:00Z",
+   "start_ist": "2026-12-08 08:10 IST",
+   "end_ist": "2026-12-08 08:30 IST",
+   "duration_min": 20,
+   "incident_id": "INC-018"
+  },
+  {
+   "site": "MH9388",
+   "cells": [
+    "MH9388-1"
+   ],
+   "cell_runs": [
+    {
+     "cell": "MH9388-1",
+     "start": "2026-12-08T04:05:00Z",
+     "end": "2026-12-08T04:15:00Z",
+     "intervals": 3
+    }
+   ],
+   "planned": false,
+   "ticket": null,
+   "start_utc": "2026-12-08T04:05:00Z",
+   "end_utc": "2026-12-08T04:20:00Z",
+   "start_ist": "2026-12-08 09:35 IST",
+   "end_ist": "2026-12-08 09:50 IST",
+   "duration_min": 15,
+   "incident_id": "INC-019"
+  },
+  {
+   "site": "MH4995",
+   "cells": [
+    "MH4995-2"
+   ],
+   "cell_runs": [
+    {
+     "cell": "MH4995-2",
+     "start": "2026-12-08T05:05:00Z",
+     "end": "2026-12-08T05:10:00Z",
+     "intervals": 2
+    }
+   ],
+   "planned": false,
+   "ticket": null,
+   "start_utc": "2026-12-08T05:05:00Z",
+   "end_utc": "2026-12-08T05:15:00Z",
+   "start_ist": "2026-12-08 10:35 IST",
+   "end_ist": "2026-12-08 10:45 IST",
+   "duration_min": 10,
+   "incident_id": "INC-020"
+  },
+  {
+   "site": "MH4963",
+   "cells": [
+    "MH4963-1"
+   ],
+   "cell_runs": [
+    {
+     "cell": "MH4963-1",
+     "start": "2026-12-08T13:55:00Z",
+     "end": "2026-12-08T14:10:00Z",
+     "intervals": 4
+    }
+   ],
+   "planned": false,
+   "ticket": null,
+   "start_utc": "2026-12-08T13:55:00Z",
+   "end_utc": "2026-12-08T14:15:00Z",
+   "start_ist": "2026-12-08 19:25 IST",
+   "end_ist": "2026-12-08 19:45 IST",
+   "duration_min": 20,
+   "incident_id": "INC-021"
+  },
+  {
+   "site": "MH4646",
+   "cells": [
+    "MH4646-1"
+   ],
+   "cell_runs": [
+    {
+     "cell": "MH4646-1",
+     "start": "2026-12-08T19:40:00Z",
+     "end": "2026-12-08T20:15:00Z",
+     "intervals": 8
+    }
+   ],
+   "planned": false,
+   "ticket": null,
+   "start_utc": "2026-12-08T19:40:00Z",
+   "end_utc": "2026-12-08T20:20:00Z",
+   "start_ist": "2026-12-09 01:10 IST",
+   "end_ist": "2026-12-09 01:50 IST",
+   "duration_min": 40,
+   "incident_id": "INC-022"
+  },
+  {
+   "site": "MH7105",
+   "cells": [
+    "MH7105-1",
+    "MH7105-2",
+    "MH7105-3"
+   ],
+   "cell_runs": [
+    {
+     "cell": "MH7105-3",
+     "start": "2026-12-08T21:05:00Z",
+     "end": "2026-12-08T22:00:00Z",
+     "intervals": 12
+    },
+    {
+     "cell": "MH7105-2",
+     "start": "2026-12-08T21:10:00Z",
+     "end": "2026-12-08T21:55:00Z",
+     "intervals": 10
+    },
+    {
+     "cell": "MH7105-1",
+     "start": "2026-12-08T21:10:00Z",
+     "end": "2026-12-08T22:00:00Z",
+     "intervals": 11
+    }
+   ],
+   "planned": true,
+   "ticket": "CHG-11073",
+   "start_utc": "2026-12-08T21:05:00Z",
+   "end_utc": "2026-12-08T22:05:00Z",
+   "start_ist": "2026-12-09 02:35 IST",
+   "end_ist": "2026-12-09 03:35 IST",
+   "duration_min": 60,
+   "incident_id": "INC-023"
+  },
+  {
+   "site": "MH1486",
+   "cells": [
+    "MH1486-1",
+    "MH1486-2",
+    "MH1486-3"
+   ],
+   "cell_runs": [
+    {
+     "cell": "MH1486-3",
+     "start": "2026-12-08T21:20:00Z",
+     "end": "2026-12-08T22:00:00Z",
+     "intervals": 9
+    },
+    {
+     "cell": "MH1486-1",
+     "start": "2026-12-08T21:20:00Z",
+     "end": "2026-12-08T22:00:00Z",
+     "intervals": 9
+    },
+    {
+     "cell": "MH1486-2",
+     "start": "2026-12-08T21:25:00Z",
+     "end": "2026-12-08T22:00:00Z",
+     "intervals": 8
+    }
+   ],
+   "planned": true,
+   "ticket": "CHG-44367",
+   "start_utc": "2026-12-08T21:20:00Z",
+   "end_utc": "2026-12-08T22:05:00Z",
+   "start_ist": "2026-12-09 02:50 IST",
+   "end_ist": "2026-12-09 03:35 IST",
+   "duration_min": 45,
+   "incident_id": "INC-024"
+  },
+  {
+   "site": "MH3869",
+   "cells": [
+    "MH3869-1",
+    "MH3869-2",
+    "MH3869-3"
+   ],
+   "cell_runs": [
+    {
+     "cell": "MH3869-3",
+     "start": "2026-12-08T21:50:00Z",
+     "end": "2026-12-08T22:50:00Z",
+     "intervals": 13
+    },
+    {
+     "cell": "MH3869-1",
+     "start": "2026-12-08T21:50:00Z",
+     "end": "2026-12-08T22:55:00Z",
+     "intervals": 14
+    },
+    {
+     "cell": "MH3869-2",
+     "start": "2026-12-08T21:50:00Z",
+     "end": "2026-12-08T22:55:00Z",
+     "intervals": 14
+    }
+   ],
+   "planned": true,
+   "ticket": "CHG-87984",
+   "start_utc": "2026-12-08T21:50:00Z",
+   "end_utc": "2026-12-08T23:00:00Z",
+   "start_ist": "2026-12-09 03:20 IST",
+   "end_ist": "2026-12-09 04:30 IST",
+   "duration_min": 70,
+   "incident_id": "INC-025"
+  }
+ ],
+ "handover_ref": "NOC-7359"
+}
