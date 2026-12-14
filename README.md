@@ -35,7 +35,7 @@ uvicorn console.app:app --host 0.0.0.0 --port 8000
 Expected pipeline output (4 workers):
 
 ```
-[pipeline] workers=4 rows=278886 wall=1.51s rate=185,265 rows/s
+[pipeline] workers=4 rows=278886 wall=1.56s rate=178,975 rows/s
 [pipeline] traffic=69,791.1 GB  incidents=25 (planned 6/unplanned 19)  sleepers=5  dups=5498  missing=1958  out_of_order=0
 ```
 
@@ -104,10 +104,10 @@ and collecting all results (`outputs/metrics_1w.json`, `metrics_4w.json`):
 
 | workers | wall | rows/s |
 |---|---|---|
-| **1** | 1.97 s | **141,263** |
-| **4** | 1.51 s | **185,265** |
+| **1** | 2.06 s | **135,215** |
+| **4** | 1.56 s | **178,975** |
 
-4 workers ≈ 1.31× the single-worker rate. The reader (split line, read
+4 workers ≈ 1.32× the single-worker rate (run-to-run variance ±5 %). The reader (split line, read
 timestamp, hash site) is the serial critical path; workers parse and detect
 in parallel. A first design that parsed rows *in* the reader actually made
 4 workers *slower* than 1 (queue feeder threads stole the GIL — measured
