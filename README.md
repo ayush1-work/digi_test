@@ -1,4 +1,4 @@
-RECEIPT: NOC-7359
+DGP1.eyJ2IjoxLCJyIjoiMjMzMDQ0IiwibiI6IkF5dXNoIE1hdXJ5YSIsInMiOjE3OTcyMjcxNjU1NTMsImEiOnt9LCJ0Ijp7fSwiY3IiOjUyNjQxMzEsImciOjgzODQ0NzB9.1daycz3
 
 # Night-shift handover — mobile network NOC
 
@@ -223,10 +223,9 @@ day-1 baseline counters). Batch size 4096 keeps ~24 intervals of buffer
 
 ## Repository notes
 
-- Receipt: line 1 of this README carries `RECEIPT: NOC-7359` (the output
-  contract's handover ref). The submission page also has a *Generate
-  receipt* button — when you click it, paste its string over line 1 and
-  into the form together with the repository link.
+- Receipt: line 1 of this README is the generated receipt (ref 233044).
+  `NOC-7359` remains the handover ref required inside every API JSON
+  document (output contract addendum) — see the run notes above.
 - Commits: one per milestone (skeleton → pipeline → fixes → console →
   change request → README/bench), well inside the 30-minute cadence.
 - Data files are committed as received: `data/kpi_5min.csv` (278,886 rows),
