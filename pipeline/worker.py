@@ -58,13 +58,16 @@ def ist(epoch: int) -> str:
 class WorkerState:
     """All per-partition state. One instance per worker process."""
 
-    def __init__(self, wid, cells_meta, windows, epoch0, vendor_ratio_cells):
+    def __init__(self, wid, cells_meta, windows, epoch0, vendor_ratio_cells,
+                 min_down=2, retain=False):
         self.wid = wid
         self.meta = cells_meta            # cell -> {site, vendor, decomm_epoch}
         self.windows = windows            # site -> [(ws_epoch, we_epoch, ticket)]
         self.epoch0 = epoch0
         self.day1_end = epoch0 + DAY_SEC
         self.ratio_cells = vendor_ratio_cells  # cells whose prb is a 0..1 ratio (x100)
+        self.min_down = min_down          # R5 threshold (change request: 2 -> 3)
+        self.retain = retain              # keep raw readings for late merges
 
         # interval watermark buffer: ts -> {cell: row}  (max ingest_seq wins)
         self.pending = {}
@@ -77,7 +80,14 @@ class WorkerState:
         self.vol_mb = {}                  # cell -> array('f') slot -> MB (display)
         self.status = {}                  # cell -> array('b') 0 missing 1 ok 2 down
         self.runs = {}                    # cell -> active down run dict
-        self.site_runs = {}               # site -> [finished runs with n>=2]
+        self.site_runs = {}               # site -> [finished runs with n>=min_down]
+        # raw readings kept per slot so late rows can be merged in-place
+        # without re-reading the feed (change request):
+        self.dl_arr = {}                  # cell -> array('q') running counter
+        self.seq_arr = {}                 # cell -> array('q') ingest_seq of kept row
+        self.prb_arr = {}                 # cell -> array('f') raw prb, -1 = empty
+        self.rrc_arr = {}                 # cell -> array('h') rrc_conn
+        self.avail_arr = {}               # cell -> array('H') avail_sec
 
         # counters
         self.rows_in = 0
@@ -95,6 +105,11 @@ class WorkerState:
         self.q_prb = {}                   # cell -> [sum, n]
         self.q_rrc = {}
 
+        # change-request counters (late file merge)
+        self.late = {"rows": 0, "filled": 0, "replaced": 0,
+                     "ignored": 0, "after_decomm": 0, "unknown_cell": 0,
+                     "out_of_grid": 0}
+
     # ------------------------------------------------------------------ utils
     def _slot(self, ts):
         return (ts - self.epoch0) // SLOT_SEC
@@ -104,12 +119,25 @@ class WorkerState:
         if cell not in self.vol_mb:
             self.vol_mb[cell] = array("f")
             self.status[cell] = array("b")
-        v, s = self.vol_mb[cell], self.status[cell]
-        if len(v) < need:
-            v.extend(array("f", bytes(4 * (need - len(v)))))
-            s.extend(array("b", bytes(need - len(s))))
+            if self.retain:
+                self.dl_arr[cell] = array("q")
+                self.seq_arr[cell] = array("q")
+                self.prb_arr[cell] = array("f")
+                self.rrc_arr[cell] = array("h")
+                self.avail_arr[cell] = array("H")
+        v = self.vol_mb[cell]
         if need > self.nslots:
             self.nslots = need
+        if slot < len(v):
+            return                                  # common case: already grown
+        specs = [(v, "f", 4), (self.status[cell], "b", 1)]
+        if self.retain:
+            specs += [(self.dl_arr[cell], "q", 8), (self.seq_arr[cell], "q", 8),
+                      (self.prb_arr[cell], "f", 4), (self.rrc_arr[cell], "h", 2),
+                      (self.avail_arr[cell], "H", 2)]
+        for arr, tc, size in specs:
+            if len(arr) < need:
+                arr.extend(type(arr)(tc, bytes(size * (need - len(arr)))))
 
     # ---------------------------------------------------------------- ingest
     def ingest(self, watermark, batch):
@@ -162,6 +190,13 @@ class WorkerState:
         # --- R4: down only when avail_sec == 0
         down = r.avail == 0
         st_grid[slot] = 2 if down else 1
+        if self.retain:
+            # keep the raw reading per slot (needed for in-place late merges)
+            self.dl_arr[cell][slot] = r.dl
+            self.seq_arr[cell][slot] = r.seq
+            self.prb_arr[cell][slot] = r.prb if r.prb is not None else -1.0
+            self.rrc_arr[cell][slot] = r.rrc
+            self.avail_arr[cell][slot] = r.avail
 
         # --- R3: traffic from the running counter
         prev = self.prev_dl.get(cell)
@@ -227,10 +262,216 @@ class WorkerState:
 
     def close_run(self, cell):
         run = self.runs.pop(cell)
-        if run["n"] >= 2:                       # R5: a single red square is not an incident
+        # R5: a single red square is not an incident; the change request
+        # raises the bar from 2 to 3 consecutive down intervals
+        if run["n"] >= self.min_down:
             self.site_runs.setdefault(run["site"], []).append(run)
 
     # -------------------------------------------------------------- finalise
+    # -------------------------------------------------------- change request
+    def finish_stream(self, expected_slots):
+        """EOF from the reader: finalise the main feed, but keep the worker
+        alive - the late batch may still arrive (change request)."""
+        self.flush_all()
+        for cell in list(self.runs):
+            self.close_run(cell)
+        self.expected_slots = expected_slots
+        # full grid width, so trailing silence can be classified
+        for cell in self.vol_mb:
+            v, s = self.vol_mb[cell], self.status[cell]
+            if len(v) < expected_slots:
+                v.extend(array("f", bytes(4 * (expected_slots - len(v)))))
+                s.extend(array("b", bytes(expected_slots - len(s))))
+            if self.retain:
+                for arr, tc, size in ((self.dl_arr[cell], "q", 8),
+                                      (self.seq_arr[cell], "q", 8),
+                                      (self.prb_arr[cell], "f", 4),
+                                      (self.rrc_arr[cell], "h", 2),
+                                      (self.avail_arr[cell], "H", 2)):
+                    if len(arr) < expected_slots:
+                        arr.extend(type(arr)(tc, bytes(size * (expected_slots - len(arr)))))
+        # decommissioned cells: silence after decommissioned_at is expected
+        for cell, meta in self.meta.items():
+            if meta["decomm"] is None:
+                continue
+            grid = self.status.get(cell)
+            if grid is None:
+                continue
+            first_retired = (meta["decomm"] - self.epoch0) // SLOT_SEC
+            for slot in range(max(0, first_retired), len(grid)):
+                if grid[slot] == 0:
+                    grid[slot] = 3
+
+    def _cell_totals(self, cell):
+        """(bytes, day1, day2, prb_sum, prb_n) derived from the kept readings."""
+        st = self.status[cell]
+        dl = self.dl_arr[cell]
+        prb = self.prb_arr[cell]
+        ratio = cell in self.ratio_cells
+        total = d1 = d2 = 0
+        psum = pn = 0
+        prev = None
+        for s in range(len(st)):
+            if st[s] not in (1, 2):
+                continue
+            d = dl[s]
+            if prev is None:
+                v = 0
+            elif d < prev:
+                v = d
+            else:
+                v = d - prev
+            prev = d
+            total += v
+            if s < 288:
+                d1 += v
+            else:
+                d2 += v
+            p = prb[s]
+            if p >= 0:
+                psum += p * 100.0 if ratio else p
+                pn += 1
+        return total, d1, d2, psum, pn
+
+    def _write_reading(self, cell, slot, r):
+        self._grow(cell, slot)
+        self.status[cell][slot] = 2 if r.avail == 0 else 1
+        self.dl_arr[cell][slot] = r.dl
+        self.seq_arr[cell][slot] = r.seq
+        self.prb_arr[cell][slot] = r.prb if r.prb is not None else -1.0
+        self.rrc_arr[cell][slot] = r.rrc
+        self.avail_arr[cell][slot] = r.avail
+
+    def apply_late(self, batch):
+        """Merge a late row batch in place (R1: highest ingest_seq wins).
+
+        Late rows are >2h old, so the watermark has long closed their
+        intervals. Instead of re-reading the feed we keep every raw reading
+        per slot: a late row either fills a gap or replaces the kept reading,
+        then only the touched cells are recomputed from their own arrays.
+        """
+        assert self.retain, "late merge requires --late (raw retention on)"
+        by_cell = {}
+        for f in batch:
+            r = parse_fields(f)
+            self.late["rows"] += 1
+            meta = self.meta.get(r.cell)
+            if meta is None:
+                self.late["unknown_cell"] += 1
+                continue
+            slot = (r.ts - self.epoch0) // SLOT_SEC
+            if slot < 0 or (self.expected_slots and slot >= self.expected_slots):
+                self.late["out_of_grid"] += 1
+                continue
+            if meta["decomm"] is not None and r.ts >= meta["decomm"]:
+                # dictionary: silence after decommissioned_at is expected
+                self.late["after_decomm"] += 1
+                continue
+            by_cell.setdefault(r.cell, []).append((slot, r))
+
+        for cell, items in by_cell.items():
+            if cell not in self.status:      # never seen in the main feed
+                self._grow(cell, 0)
+            old = self._cell_totals(cell)
+            for slot, r in items:
+                st = self.status[cell][slot] if slot < len(self.status[cell]) else 0
+                if st in (1, 2):                      # reading already kept
+                    if r.seq > self.seq_arr[cell][slot]:
+                        self._write_reading(cell, slot, r)
+                        self.late["replaced"] += 1
+                    else:
+                        self.late["ignored"] += 1
+                else:                                 # gap -> fill it
+                    self._write_reading(cell, slot, r)
+                    self.late["filled"] += 1
+            self._recompute_cell(cell, old)
+
+    def _recompute_cell(self, cell, old_totals):
+        """Rebuild one cell from its arrays after late rows changed it."""
+        meta = self.meta[cell]
+        site = meta["site"]
+        # 1. drop this cell's previous runs everywhere they were recorded
+        self.runs.pop(cell, None)
+        if site in self.site_runs:
+            self.site_runs[site] = [x for x in self.site_runs[site]
+                                    if x["cell"] != cell]
+        # 2. clear derived state for this cell
+        self.base_sum[cell] = array("d", bytes(8 * 288))
+        self.base_cnt[cell] = array("h", bytes(2 * 288))
+        self.quiet.pop(cell, None)
+        self.q_prb.pop(cell, None)
+        self.q_rrc.pop(cell, None)
+
+        # 3. rebuild traffic (R3), baseline/quiet (sleepers) and down runs (R5)
+        st, dl, prb, rrc, av = (self.status[cell], self.dl_arr[cell],
+                                self.prb_arr[cell], self.rrc_arr[cell],
+                                self.avail_arr[cell])
+        ratio = cell in self.ratio_cells
+        total = d1 = d2 = 0
+        psum = pn = 0
+        prev = None
+        run_start = None
+        for s in range(len(st)):
+            if st[s] in (1, 2):
+                d = dl[s]
+                if prev is None:
+                    v = 0
+                elif d < prev:
+                    v = d
+                else:
+                    v = d - prev
+                prev = d
+                self.vol_mb[cell][s] = v / 1_000_000.0
+                total += v
+                p = prb[s]
+                if p >= 0:
+                    pnorm = p * 100.0 if ratio else p
+                    psum += pnorm
+                    pn += 1
+                if s < 288:                                   # day 1: baseline
+                    d1 += v
+                    self.base_sum[cell][s] += v
+                    self.base_cnt[cell][s] += 1
+                else:                                         # day 2: test it
+                    d2 += v
+                    sod = s % 288
+                    bc = self.base_cnt[cell][sod]
+                    if (bc > 0 and av[s] > 0 and v == 0
+                            and self.base_sum[cell][sod] / bc >= QUIET_BASELINE_MIN):
+                        self.quiet.setdefault(cell, set()).add(s)
+                        qp = self.q_prb.setdefault(cell, [0.0, 0])
+                        qr = self.q_rrc.setdefault(cell, [0, 0])
+                        if p >= 0:
+                            qp[0] += p * 100.0 if ratio else p
+                            qp[1] += 1
+                        qr[0] += rrc[s]
+                        qr[1] += 1
+            # down runs: consecutive down slots, threshold min_down
+            if st[s] == 2:
+                if run_start is None:
+                    run_start = s
+            elif run_start is not None:
+                self._emit_run(cell, run_start, s - 1)
+                run_start = None
+        if run_start is not None:
+            self._emit_run(cell, run_start, len(st) - 1)
+
+        # 4. swap global aggregates by the delta
+        self.total_bytes += total - old_totals[0]
+        self.day1_bytes += d1 - old_totals[1]
+        self.day2_bytes += d2 - old_totals[2]
+        self.prb_sum += psum - old_totals[3]
+        self.prb_n += pn - old_totals[4]
+
+    def _emit_run(self, cell, slot0, slot1):
+        n = slot1 - slot0 + 1
+        if n < self.min_down:
+            return
+        self.site_runs.setdefault(self.meta[cell]["site"], []).append({
+            "cell": cell, "site": self.meta[cell]["site"],
+            "start": self.epoch0 + slot0 * SLOT_SEC,
+            "end": self.epoch0 + slot1 * SLOT_SEC, "n": n})
+
     def detect_incidents(self):
         """R5 merge (overlapping runs on a site -> one incident) + R6 planned."""
         incidents = []
@@ -334,34 +575,16 @@ class WorkerState:
         sleepers.sort(key=lambda s: s["windows"][0]["start_utc"])
         return sleepers
 
-    def result(self, expected_slots=None):
-        self.flush_all()
-        for cell in list(self.runs):
-            self.close_run(cell)
-        # full grid width (sent by the reader with the EOF tag), so that
-        # trailing silence can be classified before padding
-        width = expected_slots or self.nslots
-        for cell in self.vol_mb:
-            v, s = self.vol_mb[cell], self.status[cell]
-            if len(v) < width:
-                v.extend(array("f", bytes(4 * (width - len(v)))))
-                s.extend(array("b", bytes(width - len(s))))
-        # decommissioned cells: silence after decommissioned_at is expected
-        for cell, meta in self.meta.items():
-            if meta["decomm"] is None:
-                continue
-            grid = self.status.get(cell)
-            if grid is None:
-                continue
-            first_retired = (meta["decomm"] - self.epoch0) // SLOT_SEC
-            for slot in range(max(0, first_retired), len(grid)):
-                if grid[slot] == 0:
-                    grid[slot] = 3
+    def result(self):
+        # main-feed finalisation happened at EOF (finish_stream); late rows
+        # were merged in place by apply_late. Nothing left to flush.
+        assert not self.pending, "rows arrived after DONE"
         return {
             "wid": self.wid,
             "rows_in": self.rows_in,
             "dup_dropped": self.dup_dropped,
             "out_of_order": self.out_of_order,
+            "late": dict(self.late),
             "total_bytes": self.total_bytes,
             "day1_bytes": self.day1_bytes,
             "day2_bytes": self.day2_bytes,
@@ -375,17 +598,26 @@ class WorkerState:
         }
 
 
-def worker_main(wid, in_q, out_q, cells_meta, windows, epoch0, ratio_cells):
-    """Process entry point: consume (watermark, rows) batches until EOF.
+def worker_main(wid, in_q, out_q, cells_meta, windows, epoch0, ratio_cells,
+                min_down=2, retain=False):
+    """Process entry point. Message protocol:
 
-    The EOF message is ("EOF", expected_grid_width): the reader only knows
-    the full width once the last line has gone past.
+    ("ROWS", watermark, batch)  normal feed lines, watermarked
+    ("EOF", grid_width)         main feed over: flush, pad, classify silence
+    ("LATE", batch)             change-request rows: merge in place (R1)
+    ("DONE",)                   finalise and return the result document
     """
-    st = WorkerState(wid, cells_meta, windows, epoch0, ratio_cells)
+    st = WorkerState(wid, cells_meta, windows, epoch0, ratio_cells,
+                     min_down, retain)
     while True:
         msg = in_q.get()
-        if msg[0] == "EOF":
-            out_q.put(st.result(expected_slots=msg[1]))
+        tag = msg[0]
+        if tag == "ROWS":
+            st.ingest(msg[1], msg[2])
+        elif tag == "EOF":
+            st.finish_stream(msg[1])
+        elif tag == "LATE":
+            st.apply_late(msg[1])
+        elif tag == "DONE":
+            out_q.put(st.result())
             return
-        watermark, rows = msg
-        st.ingest(watermark, rows)

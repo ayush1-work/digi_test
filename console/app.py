@@ -55,6 +55,17 @@ def answers():
     return load("answers.json")
 
 
+@app.get("/api/answers_change")
+def answers_change():
+    """A6/A7 from the change-request run (late rows + 3-interval rule)."""
+    p = OUT.parent / "outputs_change" / "answers.json"
+    if p.exists():
+        doc = json.loads(p.read_text())
+        doc["handover_ref"] = HANDOVER_REF
+        return doc
+    return {"handover_ref": HANDOVER_REF, "answers": []}
+
+
 @app.get("/api/metrics")
 def metrics():
     """rows/sec measured by the pipeline runs (1 and 4 workers)."""

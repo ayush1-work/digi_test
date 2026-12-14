@@ -2,46 +2,35 @@
  "answers": [
   {
    "id": "A1",
-   "question": "Total traffic the network carried in 48h (GB)",
-   "answer": 69791.1,
-   "evidence": "sum of per-cell counter diffs per R3; restarts add the post-restart reading; first reading per cell = 0"
+   "question": "Clean readings (after R1)",
+   "answer": 273388,
+   "evidence": "278886 rows read - 5498 duplicates; one reading per cell per interval, highest ingest_seq wins"
   },
   {
    "id": "A2",
-   "question": "Total incidents (R5, site-merged)",
-   "answer": 25,
-   "evidence": ">=2 consecutive down intervals per cell; overlapping runs on one site count once"
+   "question": "Total traffic, GB (48h, R3, 2 decimals)",
+   "answer": 69791.05,
+   "evidence": "sum of per-cell counter diffs; restarts add the post-restart reading; first reading per cell = 0; 1 GB = 1e9 bytes"
   },
   {
    "id": "A3",
-   "question": "Unplanned incidents (R6)",
+   "question": "Unplanned incidents (R4, R5, R6)",
    "answer": 19,
-   "evidence": "not fully inside any approved window (IST converted to UTC)"
+   "evidence": "25 incidents total (6 planned); >=2 consecutive down intervals per cell, overlapping runs on one site count once, planned only when fully inside an approved window (IST->UTC)"
   },
   {
    "id": "A4",
-   "question": "Planned incidents (R6)",
-   "answer": 6,
-   "evidence": "MH6038 in CHG-74201; MH5646 in CHG-82420; MH7857 in CHG-91756; MH7105 in CHG-11073; MH1486 in CHG-44367; MH3869 in CHG-87984"
+   "question": "Mean PRB, % (R7, 2 decimals)",
+   "answer": 42.12,
+   "evidence": "272007 clean-reading samples, empty values excluded, CHARLIE ratios x100 (data beats dictionary)"
   },
   {
    "id": "A5",
-   "question": "Sleeping-cell suspects (available, no traffic when normally busy)",
-   "answer": 5,
-   "evidence": "MH4924-3, MH4827-3, MH1343-1, MH9033-3, MH3366-1"
-  },
-  {
-   "id": "A6",
-   "question": "What broke last night (2026-12-08 22:00 IST onwards)",
-   "answer": 4,
-   "evidence": "INC-022 MH4646 UNPLANNED 40min 2026-12-09 01:10 IST; INC-023 MH7105 planned 60min 2026-12-09 02:35 IST; INC-024 MH1486 planned 45min 2026-12-09 02:50 IST; INC-025 MH3869 planned 70min 2026-12-09 03:20 IST"
-  },
-  {
-   "id": "A7",
-   "question": "Mean PRB utilisation (%)",
-   "answer": 42.12,
-   "evidence": "272007 samples, empty values excluded (R7), CHARLIE ratios x100 (data beats dictionary)"
+   "question": "Sleeping cells (cell ids, commas)",
+   "answer": "MH1343-1,MH3366-1,MH4827-3,MH4924-3,MH9033-3",
+   "evidence": "available with zero traffic in slots where day 1 was normally busy (>=10 MB/slot baseline, >=30 min quiet window)"
   }
  ],
+ "change_request_applied": false,
  "handover_ref": "NOC-7359"
 }

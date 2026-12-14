@@ -2,7 +2,9 @@
  "workers": 1,
  "batch_rows": 4096,
  "rows_read": 278886,
- "wall_seconds": 2.06,
- "rows_per_second": 135215.3,
+ "wall_seconds": 2.27,
+ "rows_per_second": 123112.3,
+ "min_down_rule": 2,
+ "late_file": false,
  "handover_ref": "NOC-7359"
 }

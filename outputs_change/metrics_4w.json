@@ -1,0 +1,10 @@
+{
+ "workers": 4,
+ "batch_rows": 4096,
+ "rows_read": 278886,
+ "wall_seconds": 2.14,
+ "rows_per_second": 130366.9,
+ "min_down_rule": 3,
+ "late_file": true,
+ "handover_ref": "NOC-7359"
+}

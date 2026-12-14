@@ -1,0 +1,120 @@
+{
+ "sleeping_cells": [
+  {
+   "cell_id": "MH4924-3",
+   "site_id": "MH4924",
+   "vendor": "ALPHA",
+   "band_mhz": 2300,
+   "windows": [
+    {
+     "start_utc": "2026-12-08T03:45:00Z",
+     "end_utc": "2026-12-08T07:20:00Z",
+     "start_ist": "2026-12-08 09:15 IST",
+     "end_ist": "2026-12-08 12:50 IST",
+     "quiet_slots": 42,
+     "span_slots": 43,
+     "day1_expected_gb": 22.97,
+     "day2_observed_gb": 0.0
+    }
+   ],
+   "day1_expected_gb": 22.97,
+   "day2_observed_gb": 0.0,
+   "mean_prb_pct": 1.85,
+   "mean_rrc_conn": 0.0,
+   "evidence": "available (avail_sec > 0), zero traffic in 42 slots where the same slots on day 1 carried traffic"
+  },
+  {
+   "cell_id": "MH4827-3",
+   "site_id": "MH4827",
+   "vendor": "ALPHA",
+   "band_mhz": 2300,
+   "windows": [
+    {
+     "start_utc": "2026-12-08T04:00:00Z",
+     "end_utc": "2026-12-08T08:55:00Z",
+     "start_ist": "2026-12-08 09:30 IST",
+     "end_ist": "2026-12-08 14:25 IST",
+     "quiet_slots": 59,
+     "span_slots": 59,
+     "day1_expected_gb": 39.55,
+     "day2_observed_gb": 0.0
+    }
+   ],
+   "day1_expected_gb": 39.55,
+   "day2_observed_gb": 0.0,
+   "mean_prb_pct": 1.97,
+   "mean_rrc_conn": 0.0,
+   "evidence": "available (avail_sec > 0), zero traffic in 59 slots where the same slots on day 1 carried traffic"
+  },
+  {
+   "cell_id": "MH1343-1",
+   "site_id": "MH1343",
+   "vendor": "ALPHA",
+   "band_mhz": 700,
+   "windows": [
+    {
+     "start_utc": "2026-12-08T07:50:00Z",
+     "end_utc": "2026-12-08T12:30:00Z",
+     "start_ist": "2026-12-08 13:20 IST",
+     "end_ist": "2026-12-08 18:00 IST",
+     "quiet_slots": 55,
+     "span_slots": 56,
+     "day1_expected_gb": 7.45,
+     "day2_observed_gb": 0.0
+    }
+   ],
+   "day1_expected_gb": 7.45,
+   "day2_observed_gb": 0.0,
+   "mean_prb_pct": 1.96,
+   "mean_rrc_conn": 0.0,
+   "evidence": "available (avail_sec > 0), zero traffic in 55 slots where the same slots on day 1 carried traffic"
+  },
+  {
+   "cell_id": "MH9033-3",
+   "site_id": "MH9033",
+   "vendor": "CHARLIE",
+   "band_mhz": 2300,
+   "windows": [
+    {
+     "start_utc": "2026-12-08T08:40:00Z",
+     "end_utc": "2026-12-08T12:50:00Z",
+     "start_ist": "2026-12-08 14:10 IST",
+     "end_ist": "2026-12-08 18:20 IST",
+     "quiet_slots": 50,
+     "span_slots": 50,
+     "day1_expected_gb": 19.42,
+     "day2_observed_gb": 0.0
+    }
+   ],
+   "day1_expected_gb": 19.42,
+   "day2_observed_gb": 0.0,
+   "mean_prb_pct": 1.9,
+   "mean_rrc_conn": 0.0,
+   "evidence": "available (avail_sec > 0), zero traffic in 50 slots where the same slots on day 1 carried traffic"
+  },
+  {
+   "cell_id": "MH3366-1",
+   "site_id": "MH3366",
+   "vendor": "ALPHA",
+   "band_mhz": 700,
+   "windows": [
+    {
+     "start_utc": "2026-12-08T11:15:00Z",
+     "end_utc": "2026-12-08T15:55:00Z",
+     "start_ist": "2026-12-08 16:45 IST",
+     "end_ist": "2026-12-08 21:25 IST",
+     "quiet_slots": 55,
+     "span_slots": 56,
+     "day1_expected_gb": 43.99,
+     "day2_observed_gb": 0.0
+    }
+   ],
+   "day1_expected_gb": 43.99,
+   "day2_observed_gb": 0.0,
+   "mean_prb_pct": 2.11,
+   "mean_rrc_conn": 0.0,
+   "evidence": "available (avail_sec > 0), zero traffic in 55 slots where the same slots on day 1 carried traffic"
+  }
+ ],
+ "handover_ref": "NOC-7359"
+}

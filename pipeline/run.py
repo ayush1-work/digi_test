@@ -80,6 +80,11 @@ def main():
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--batch", type=int, default=BATCH_ROWS)
     ap.add_argument("--out", default="outputs")
+    ap.add_argument("--late", default=None,
+                    help="change request: late-arriving rows to merge in place")
+    ap.add_argument("--min-down", type=int, default=2,
+                    help="R5 threshold: consecutive down intervals for an "
+                         "incident (change request sets this to 3)")
     args = ap.parse_args()
 
     meta, order, ratio_cells = load_cells(args.cells)
@@ -100,7 +105,8 @@ def main():
         q = ctx.Queue(maxsize=16)
         queues.append(q)
         p = ctx.Process(target=worker_main,
-                        args=(wid, q, out_q, meta, windows, epoch0, ratio_cells),
+                        args=(wid, q, out_q, meta, windows, epoch0, ratio_cells,
+                              args.min_down, args.late is not None),
                         daemon=True)
         p.start()
         procs.append(p)
@@ -129,13 +135,29 @@ def main():
         buf = buffers[wi]
         buf.append(fields)
         if len(buf) >= args.batch:
-            queues[wi].put((wm, buf))
+            queues[wi].put(("ROWS", wm, buf))
             buffers[wi] = []
     expected_slots = (wm - epoch0) // SLOT_SEC + 1
     for wi, buf in enumerate(buffers):
         if buf:
-            queues[wi].put((wm, buf))
+            queues[wi].put(("ROWS", wm, buf))
+    for wi in range(n):
         queues[wi].put(("EOF", expected_slots))
+
+    # --- change request: merge the late batch in place (no feed re-read) ----
+    if args.late:
+        lb = [[] for _ in range(n)]
+        for fields in iter_fields(args.late):
+            wi = route(fields, n)
+            lb[wi].append(fields)
+            if len(lb[wi]) >= args.batch:
+                queues[wi].put(("LATE", lb[wi]))
+                lb[wi] = []
+        for wi, buf in enumerate(lb):
+            if buf:
+                queues[wi].put(("LATE", buf))
+    for wi in range(n):
+        queues[wi].put(("DONE",))
 
     # --- collect ------------------------------------------------------------
     results = [out_q.get(timeout=600) for _ in range(args.workers)]
@@ -149,11 +171,15 @@ def main():
         "total_bytes": 0, "day1_bytes": 0, "day2_bytes": 0,
         "prb_sum": 0.0, "prb_n": 0,
     }
+    late_agg = {"rows": 0, "filled": 0, "replaced": 0, "ignored": 0,
+                "after_decomm": 0, "unknown_cell": 0, "out_of_grid": 0}
     incidents, sleepers = [], []
     vol_final, st_final = {}, {}
     for res in results:
         for k in agg:
             agg[k] += res[k]
+        for k in late_agg:
+            late_agg[k] += res["late"][k]
         incidents.extend(res["incidents"])
         sleepers.extend(res["sleepers"])
         vol_final.update(res["vol_mb"])
@@ -199,11 +225,18 @@ def main():
         "generated_at": iso(int(time.time())),
         "workers": args.workers,
         "rows_read": rows_read,
-        "distinct_readings": rows_read - agg["dup_dropped"],
+        "distinct_readings": (rows_read - agg["dup_dropped"]
+                              + late_agg["filled"]),
         "duplicates_dropped": agg["dup_dropped"],
         "late_rows": late_rows,
         "max_lateness_hours": round(max_lateness / 3600, 2),
         "out_of_order_rows": agg["out_of_order"],
+        "min_down_rule": args.min_down,
+        "late_file_rows": late_agg["rows"],
+        "late_filled": late_agg["filled"],
+        "late_replaced": late_agg["replaced"],
+        "late_ignored": late_agg["ignored"],
+        "late_after_decomm": late_agg["after_decomm"],
         "expected_grid": len(order) * expected_slots,
         "present_readings": present,
         "missing_intervals": missing,
@@ -230,38 +263,56 @@ def main():
         "day_split_slot": 288,
         "cells": cells_out,
     })
-    dump("answers.json", {"answers": [
-        {"id": "A1", "question": "Total traffic the network carried in 48h (GB)",
-         "answer": round(total_gb, 1),
-         "evidence": "sum of per-cell counter diffs per R3; restarts add the "
-                     "post-restart reading; first reading per cell = 0"},
-        {"id": "A2", "question": "Total incidents (R5, site-merged)",
-         "answer": len(incidents),
-         "evidence": ">=2 consecutive down intervals per cell; overlapping runs "
-                     "on one site count once"},
-        {"id": "A3", "question": "Unplanned incidents (R6)",
-         "answer": len(unplanned),
-         "evidence": "not fully inside any approved window (IST converted to UTC)"},
-        {"id": "A4", "question": "Planned incidents (R6)",
-         "answer": len(planned),
-         "evidence": "; ".join(f"{i['site']} in {i['ticket']}" for i in planned)},
-        {"id": "A5", "question": "Sleeping-cell suspects (available, no traffic "
-                                 "when normally busy)",
-         "answer": len(sleepers),
-         "evidence": ", ".join(s["cell_id"] for s in sleepers)},
-        {"id": "A6", "question": "What broke last night (2026-12-08 22:00 IST "
-                                 "onwards)",
-         "answer": len(night),
-         "evidence": "; ".join(
-             f"{i['incident_id']} {i['site']} "
-             f"{'UNPLANNED' if not i['planned'] else 'planned'} "
-             f"{i['duration_min']}min {i['start_ist']}" for i in night)
-             or "nothing"},
-        {"id": "A7", "question": "Mean PRB utilisation (%)",
-         "answer": round(prb_avg, 2) if prb_avg is not None else None,
-         "evidence": f"{agg['prb_n']} samples, empty values excluded (R7), "
-                     "CHARLIE ratios x100 (data beats dictionary)"},
-    ]})
+    # Official submission questions. A1-A5 are answered from the original
+    # feed (no --late, min-down 2); A6/A7 only exist after the change
+    # request, so a --late run writes exactly those two.
+    clean_readings = rows_read - agg["dup_dropped"]
+    if args.late:
+        answers = [
+            {"id": "A6", "question": "Total traffic after the change, GB",
+             "answer": round(total_gb, 2),
+             "evidence": f"original 69791.05 + late merge "
+                         f"(+{late_agg['filled']} fills, "
+                         f"{late_agg['replaced']} replacements, R1 seq-wins); "
+                         "R3 counter diffs"},
+            {"id": "A7", "question": "Unplanned incidents after the change",
+             "answer": len(unplanned),
+             "evidence": f"late rows merged, R5 threshold now "
+                         f"{args.min_down} consecutive down intervals; "
+                         f"{len(incidents)} incidents total "
+                         f"({len(planned)} planned, {len(unplanned)} unplanned)"},
+        ]
+    else:
+        answers = [
+            {"id": "A1", "question": "Clean readings (after R1)",
+             "answer": clean_readings,
+             "evidence": f"{rows_read} rows read - {agg['dup_dropped']} "
+                         "duplicates; one reading per cell per interval, "
+                         "highest ingest_seq wins"},
+            {"id": "A2", "question": "Total traffic, GB (48h, R3, 2 decimals)",
+             "answer": round(total_gb, 2),
+             "evidence": "sum of per-cell counter diffs; restarts add the "
+                         "post-restart reading; first reading per cell = 0; "
+                         "1 GB = 1e9 bytes"},
+            {"id": "A3", "question": "Unplanned incidents (R4, R5, R6)",
+             "answer": len(unplanned),
+             "evidence": f"{len(incidents)} incidents total "
+                         f"({len(planned)} planned); >=2 consecutive down "
+                         "intervals per cell, overlapping runs on one site "
+                         "count once, planned only when fully inside an "
+                         "approved window (IST->UTC)"},
+            {"id": "A4", "question": "Mean PRB, % (R7, 2 decimals)",
+             "answer": round(prb_avg, 2) if prb_avg is not None else None,
+             "evidence": f"{agg['prb_n']} clean-reading samples, empty values "
+                         "excluded, CHARLIE ratios x100 (data beats dictionary)"},
+            {"id": "A5", "question": "Sleeping cells (cell ids, commas)",
+             "answer": ",".join(sorted(s["cell_id"] for s in sleepers)),
+             "evidence": "available with zero traffic in slots where day 1 "
+                         "was normally busy (>=10 MB/slot baseline, >=30 min "
+                         "quiet window)"},
+        ]
+    dump("answers.json", {"answers": answers,
+                          "change_request_applied": bool(args.late)})
 
     metrics = {
         "workers": args.workers,
@@ -269,15 +320,23 @@ def main():
         "rows_read": rows_read,
         "wall_seconds": round(wall, 2),
         "rows_per_second": round(rows_read / wall, 1),
+        "min_down_rule": args.min_down,
+        "late_file": bool(args.late),
     }
     dump(f"metrics_{args.workers}w.json", metrics)
 
     print(f"[pipeline] workers={args.workers} rows={rows_read} "
-          f"wall={wall:.2f}s rate={rows_read / wall:,.0f} rows/s")
-    print(f"[pipeline] traffic={total_gb:,.1f} GB  incidents={len(incidents)} "
+          f"wall={wall:.2f}s rate={rows_read / wall:,.0f} rows/s "
+          f"min_down={args.min_down}")
+    print(f"[pipeline] traffic={total_gb:,.2f} GB  incidents={len(incidents)} "
           f"(planned {len(planned)}/unplanned {len(unplanned)})  "
           f"sleepers={len(sleepers)}  dups={agg['dup_dropped']}  "
           f"missing={missing}  out_of_order={agg['out_of_order']}")
+    if args.late:
+        print(f"[pipeline] late merge: rows={late_agg['rows']} "
+              f"filled={late_agg['filled']} replaced={late_agg['replaced']} "
+              f"ignored={late_agg['ignored']} "
+              f"after_decomm={late_agg['after_decomm']}")
     assert agg["out_of_order"] == 0, "watermark violated - a row arrived after flush"
 
 

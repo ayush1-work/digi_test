@@ -1,0 +1,18 @@
+{
+ "answers": [
+  {
+   "id": "A6",
+   "question": "Total traffic after the change, GB",
+   "answer": 69792.3,
+   "evidence": "original 69791.05 + late merge (+69 fills, 32 replacements, R1 seq-wins); R3 counter diffs"
+  },
+  {
+   "id": "A7",
+   "question": "Unplanned incidents after the change",
+   "answer": 17,
+   "evidence": "late rows merged, R5 threshold now 3 consecutive down intervals; 23 incidents total (6 planned, 17 unplanned)"
+  }
+ ],
+ "change_request_applied": true,
+ "handover_ref": "NOC-7359"
+}

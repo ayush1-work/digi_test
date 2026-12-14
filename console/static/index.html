@@ -191,10 +191,17 @@ function sleepersTab(d){
   }).join('');
 }
 
-function answersTab(d){
-  $('#anslist').innerHTML = d.answers.map(a => `
+function answersTab(d, change){
+  const fmt = v => (typeof v === 'number' && !Number.isInteger(v))
+    ? v.toFixed(2) : v;
+  const row = a => `
     <div class="ans"><span class="q">${a.id} · ${a.question}</span><br>
-      <b>${a.answer}</b><br><span class="evd">${a.evidence}</span></div>`).join('');
+      <b>${fmt(a.answer)}</b><br><span class="evd">${a.evidence}</span></div>`;
+  const ch = (change && change.answers && change.answers.length)
+    ? `<h2 style="margin-top:18px">After the change request (kpi_late.csv merged, R5 threshold 3)</h2>`
+      + change.answers.map(row).join('')
+    : '';
+  $('#anslist').innerHTML = d.answers.map(row).join('') + ch;
 }
 
 /* --------------------------- the map --------------------------- */
@@ -263,11 +270,11 @@ document.querySelectorAll('nav button').forEach(b =>
   }));
 
 (async () => {
-  const [s, inc, slp, map, ans] = await Promise.all([
+  const [s, inc, slp, map, ans, ansCh] = await Promise.all([
     j('/api/summary'), j('/api/incidents'), j('/api/sleepers'),
-    j('/api/map'), j('/api/answers')]);
+    j('/api/map'), j('/api/answers'), j('/api/answers_change')]);
   $('#ref').textContent = s.handover_ref;
-  chips(s); incidentsTab(inc); sleepersTab(slp); answersTab(ans);
+  chips(s); incidentsTab(inc); sleepersTab(slp); answersTab(ans, ansCh);
   drawMap(map, slp.sleeping_cells);
 })();
 </script>

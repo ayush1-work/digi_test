@@ -16,6 +16,7 @@ detects incidents and sleeping cells, and serves a console for the next shift.
 | Sleeping cells | **5**: MH4924-3, MH4827-3, MH1343-1, MH9033-3, MH3366-1 |
 | Mean PRB | 42.12 % (272,007 samples, empties excluded) |
 | Rows read | 278,886 → 273,388 distinct readings (5,498 duplicates dropped, R1) |
+| After the change request | 69,792.30 GB · 17 unplanned incidents (late rows merged, R5 threshold 3) |
 
 ---
 
@@ -27,6 +28,10 @@ pip install -r requirements.txt          # fastapi, uvicorn
 # 1) pipeline: streams the file, N workers, writes outputs/*.json
 python -m pipeline --input data/kpi_5min.csv --workers 4 --out outputs
 
+# 1b) change request: merge the late batch in place + 3-interval rule
+python -m pipeline --input data/kpi_5min.csv --late data/kpi_late.csv \
+                    --min-down 3 --workers 4 --out outputs_change
+
 # 2) console: incidents, 48h cell map, sleeper evidence, answers
 uvicorn console.app:app --host 0.0.0.0 --port 8000
 # open http://localhost:8000  (no login screen)
@@ -35,8 +40,8 @@ uvicorn console.app:app --host 0.0.0.0 --port 8000
 Expected pipeline output (4 workers):
 
 ```
-[pipeline] workers=4 rows=278886 wall=1.56s rate=178,975 rows/s
-[pipeline] traffic=69,791.1 GB  incidents=25 (planned 6/unplanned 19)  sleepers=5  dups=5498  missing=1958  out_of_order=0
+[pipeline] workers=4 rows=278886 wall=1.51s rate=184,281 rows/s min_down=2
+[pipeline] traffic=69,791.05 GB  incidents=25 (planned 6/unplanned 19)  sleepers=5  dups=5498  missing=1958  out_of_order=0
 ```
 
 Every JSON document the API returns carries the top-level field
@@ -47,27 +52,50 @@ Every JSON document the API returns carries the top-level field
 
 ## The seven answers
 
-The submission page's *3 · Answers* section was not available while building,
-so these seven were derived from the brief's three questions ("what broke,
-how much traffic, which cells carry nothing"). They are computed by the
-pipeline into `outputs/answers.json` (and shown in the console's *Answers*
-tab); if the form's wordings differ, only the labels need remapping — the
-underlying numbers are the ones below.
+Straight from the submission page. A1–A5 come from the original feed;
+A6/A7 only exist after the change request. Both runs are reproducible with
+the commands above; the values live in `outputs/answers.json` and
+`outputs_change/answers.json` (also shown in the console's *Answers* tab).
 
-| # | Answer | Value | Evidence |
-|---|--------|-------|----------|
-| A1 | Total traffic, 48 h (GB) | **69,791.1** | per-cell counter diffs, R3 (restarts add the post-restart reading; first reading = 0) |
-| A2 | Incidents (R5, site-merged) | **25** | ≥2 consecutive down intervals per cell; overlapping runs on one site count once |
-| A3 | Unplanned (R6) | **19** | not fully inside any approved window (IST → UTC) |
-| A4 | Planned (R6) | **6** | MH6038/CHG-74201, MH5646/CHG-82420, MH7857/CHG-91756, MH7105/CHG-11073, MH1486/CHG-44367, MH3869/CHG-87984 |
-| A5 | Sleeping-cell suspects | **5** | MH4924-3, MH4827-3, MH1343-1, MH9033-3, MH3366-1 |
-| A6 | What broke last night (22:00 IST →) | **4** | INC-022 MH4646 UNPLANNED 40 min; INC-023 MH7105 planned; INC-024 MH1486 planned; INC-025 MH3869 planned |
-| A7 | Mean PRB utilisation (%) | **42.12** | 272,007 samples, empties excluded (R7), CHARLIE ratios ×100 (see below) |
+| # | Question | Answer | How |
+|---|----------|--------|-----|
+| A1 | Clean readings (after R1) | **273388** | 278,886 rows − 5,498 duplicates; one reading per cell per interval, highest `ingest_seq` wins |
+| A2 | Total traffic, GB (48h, R3, 2 dp) | **69791.05** | per-cell counter diffs; restarts add the post-restart reading; first reading = 0; 1 GB = 1e9 bytes |
+| A3 | Unplanned incidents (R4, R5, R6) | **19** | 25 incidents total (6 planned); ≥2 consecutive down intervals per cell, overlapping runs on one site count once, planned only when fully inside an approved window (IST→UTC) |
+| A4 | Mean PRB, % (R7, 2 dp) | **42.12** | 272,007 samples, empties excluded, CHARLIE ratios ×100 (data beats dictionary) |
+| A5 | Sleeping cells (ids, commas) | **MH1343-1,MH3366-1,MH4827-3,MH4924-3,MH9033-3** | available, zero traffic in slots where day 1 was normally busy (≥10 MB/slot baseline, ≥30 min window) |
+| A6 | Total traffic after the change, GB | **69792.30** | `kpi_late.csv` merged in place (69 fills + 32 replacements, R1 seq-wins), then R3 again |
+| A7 | Unplanned incidents after the change | **17** | late merge + new R5 threshold of **3** down intervals: 23 incidents total (6 planned, 17 unplanned) |
 
-Cross-check: an independent pandas script (sort → dedupe → diff → merge)
-produced the same traffic, incident and sleeper numbers as the streaming
-pipeline, and the 1-worker and 4-worker runs produce byte-identical
-`incidents.json`, `sleepers.json`, `answers.json` and `map.json`.
+Cross-check: an independent pandas script (concat → seq-dedupe → diff →
+merge → classify) produced A1–A7 identically to the streaming pipeline, and
+the 1-worker and 4-worker runs produce byte-identical `incidents.json`,
+`sleepers.json`, `answers.json` and `map.json`.
+
+---
+
+## Change request (applied)
+
+Both parts, as requested:
+
+1. **Late rows** — `data/kpi_late.csv` (101 rows, all `ingest_seq` above the
+   main feed). The feed is **not re-read**: workers already keep every raw
+   reading per slot when `--late` is on, so each late row is merged in place
+   — 69 **fill** a missing interval, 32 **replace** the kept reading
+   (higher seq wins, R1), 0 ignored, 0 land after a decommission. Only the
+   38 touched cells are recomputed from their own arrays (traffic, baseline,
+   runs), and global totals shift by the delta. `missing` drops
+   1,958 → 1,889 (1,958 − 69 fills ✓); clean readings rise
+   273,388 → 273,457 (+69 ✓).
+2. **New rule** — an incident now needs **3** consecutive down intervals
+   (`--min-down 3`). Three 2-interval incidents fall out (MH7269, MH4995,
+   MH7597), the late down-readings create one new site incident (MH7471,
+   3 cells), and the six planned windows still qualify: 25 → 23 incidents,
+   **19 → 17 unplanned**.
+
+A6 and A7 are the outputs of this run (`outputs_change/`). The console's
+*Answers* tab shows both sets; everything else on the console reflects the
+original feed, which is what A1–A5 are marked against.
 
 ---
 
@@ -104,10 +132,13 @@ and collecting all results (`outputs/metrics_1w.json`, `metrics_4w.json`):
 
 | workers | wall | rows/s |
 |---|---|---|
-| **1** | 2.06 s | **135,215** |
-| **4** | 1.56 s | **178,975** |
+| **1** | 2.27 s | **123,112** |
+| **4** | 1.51 s | **184,281** |
 
-4 workers ≈ 1.32× the single-worker rate (run-to-run variance ±5 %). The reader (split line, read
+4 workers ≈ 1.50× the single-worker rate (run-to-run variance ±5 %).
+The change-request run (`--late`) is slower (≈130k rows/s) because workers
+retain the raw readings needed for in-place merges — the plain feed does not
+pay that cost. The reader (split line, read
 timestamp, hash site) is the serial critical path; workers parse and detect
 in parallel. A first design that parsed rows *in* the reader actually made
 4 workers *slower* than 1 (queue feeder threads stole the GIL — measured
@@ -119,9 +150,8 @@ in parallel. A first design that parsed rows *in* the reader actually made
 
 - **No database, no login, no live socket.** The collector's arrival order
   is the file order; replaying the file *is* the live feed. Results are
-  plain JSON in `outputs/`.
-- **Change request section was locked** on the brief page — nothing to
-  implement there; if it unlocks, `outputs/*.json` regeneration is the seam.
+  plain JSON in `outputs/` (original) and `outputs_change/` (after the
+  change request).
 - **Partial availability (`avail_sec` 1–299) is not "down"** — R4 says only
   `avail_sec == 0` is down. (12 readings have partial seconds.)
 - **A single red square is not an incident** — 12 one-interval down runs are
@@ -163,16 +193,18 @@ interval seen. A worker only finalises interval *T* once the watermark passes
 *(cell, interval)* has arrived by then and keeping the highest `ingest_seq`
 (R1) is safe. Measured: 32,211 rows arrived behind the frontier, max
 lateness **1.92 h** (≤ 2 h); zero rows arrived after their flush
-(`out_of_order = 0`, asserted at the end of every run). At EOF the reader
-sends `("EOF", grid_width)` so trailing silence can be classified before
-padding.
+(`out_of_order = 0`, asserted at the end of every run). Worker messages are
+tagged: `("ROWS", watermark, batch)` for the feed, `("EOF", grid_width)` to
+flush/pad/classify silence, `("LATE", batch)` for the change-request merge,
+`("DONE",)` to finalise.
 
 **Traffic (R3).** Per cell in time order: `vol = dl − prev`; if
 `dl < prev` the cell restarted → `vol = dl`; first reading → 0.
 
 **Incidents (R5/R6).** Per cell, consecutive 5-min slots with
 `avail_sec == 0` form a run (a missing row breaks adjacency). Runs with
-≥ 2 intervals qualify; on one site, overlapping runs merge into a single
+≥ `min_down` intervals qualify — 2 originally, **3 after the change
+request** (`--min-down`); on one site, overlapping runs merge into a single
 incident spanning the union. Planned only if that span lies **fully**
 inside an approved window — windows are parsed as India time (UTC+05:30)
 and converted to UTC before comparison (`ts` is UTC; the diurnal traffic
@@ -191,10 +223,14 @@ day-1 baseline counters). Batch size 4096 keeps ~24 intervals of buffer
 
 ## Repository notes
 
+- Receipt: line 1 of this README carries `RECEIPT: NOC-7359` (the output
+  contract's handover ref). The submission page also has a *Generate
+  receipt* button — when you click it, paste its string over line 1 and
+  into the form together with the repository link.
 - Commits: one per milestone (skeleton → pipeline → fixes → console →
-  README/bench), well inside the 30-minute cadence.
+  change request → README/bench), well inside the 30-minute cadence.
 - Data files are committed as received: `data/kpi_5min.csv` (278,886 rows),
-  `data/cells.csv` (480 cells / 160 sites), `data/maintenance.csv` (10
-  windows).
+  `data/kpi_late.csv` (101 late rows), `data/cells.csv` (480 cells / 160
+  sites), `data/maintenance.csv` (10 windows).
 - Determinism: run the pipeline twice with different worker counts; only
   `summary.json` (worker count + timestamp) and `metrics_*.json` differ.
